@@ -43,6 +43,16 @@
     <p class="lead" style="margin-top:12px">Run one command, then pick a workspace and start. The studio runs on your computer; this page only guides it.</p>
   </div>
 
+  <section id="s-open" hidden>
+    <h2>Open your studio</h2>
+    <div class="card"><div class="row"><span class="dot ok"></span><div class="grow"><div class="on">Your studio</div><div class="sub" id="openurl"></div></div><a id="openbtn" href="#"><button class="main">Open studio</button></a></div></div>
+    <p class="sub" style="margin-top:10px">Works anywhere while your computer is on and Tailscale is connected on this device. Add the studio to your Home Screen for an app icon. <a href="#" id="forget" style="color:inherit">Use another address</a></p>
+  </section>
+  <section id="s-addr" hidden>
+    <h2>Open your studio from this device</h2>
+    <div class="row" style="border:0"><input id="addr" placeholder="https://your-computer.your-tailnet.ts.net"><button id="save">Open</button></div>
+    <p class="sub">Find the address on your computer: this setup page there, step "Open it from anywhere". Scanning its QR code with this device fills it in. Setting up a computer? Open this page on that computer.</p>
+  </section>
   <section id="s-install">
     <h2>1 · Run this in Terminal</h2>
     <div class="cmd"><code id="cmd"></code><button id="copy">Copy</button></div>
@@ -103,12 +113,13 @@
       const st = !t.installed ? ['', 'Not installed', '<button data-ts="get">Get Tailscale</button>', 'Free; opens the App Store. Then install the Tailscale app on your phone too.']
         : !t.signedIn ? ['no', 'Installed, not signed in', '<button data-ts="open">Open Tailscale to sign in</button>', 'Sign in with Google, GitHub or Apple, and with the same account in the Tailscale app on your phone.']
         : !t.on ? ['', 'Signed in as ' + esc(t.owner || t.host), '<button data-ts="on">Turn on</button>', 'The studio restarts in Tailscale mode and gets an https address that works only on your signed-in devices.']
-        : ['ok', 'On', '<button data-ts="off">Turn off</button>', t.url ? 'Open on your phone: <a href="' + esc(t.url) + '" style="color:inherit"><code>' + esc(t.url) + '</code></a>' : 'On, but not published yet: run <code>tailscale serve --bg 4330</code>'];
-      $('ts').innerHTML = '<div class="row"><span class="dot ' + st[0] + '"></span><div class="grow">' + st[1] + '<div class="sub">' + st[3] + '</div></div>' + ((!t.service && /data-ts="o[nf]/.test(st[2])) ? '<span class="sub">needs the studio service</span>' : st[2]) + '</div>';
+        : t.url ? ['ok', 'On: open it on your other devices', '<button data-ts="off">Turn off</button>', '<a href="' + esc(t.url) + '" style="color:inherit"><code>' + esc(t.url) + '</code></a><br>On a phone or tablet with Tailscale signed in, scan this to open it (the page remembers it):<div style="background:#fff;display:inline-block;padding:6px;border-radius:10px;margin-top:8px">' + (t.qr || '') + '</div>']
+        : ['no', 'On, but the address is not published yet', '<button data-ts="publish">Publish address</button>', t.enable ? 'Tailscale needs HTTPS turned on for your account once: <a href="' + esc(t.enable) + '" target="_blank" style="color:inherit">turn it on here</a>, then press Publish address.' : 'Press Publish address.'];
+      $('ts').innerHTML = '<div class="row"><span class="dot ' + st[0] + '"></span><div class="grow">' + st[1] + '<div class="sub">' + st[3] + '</div></div>' + ((!t.service && /data-ts="(on|off|publish)/.test(st[2])) ? '<span class="sub">needs the studio service</span>' : st[2]) + '</div>';
       document.querySelectorAll('[data-ts]').forEach((b) => b.onclick = async () => {
         if (b.dataset.ts === 'off' && !confirm('Turn off Tailscale mode? Phones go back to the Wi-Fi address.')) return;
         b.disabled = true; $('err').textContent = '';
-        try { const r = await post('tailscale', {do: b.dataset.ts}); if (r.restarting) { b.textContent = 'Restarting…'; await new Promise((ok) => setTimeout(ok, 9000)); } } catch (e) { $('err').textContent = e.message; }
+        try { const r = b.dataset.ts === 'publish' ? await post('publish') : await post('tailscale', {do: b.dataset.ts}); if (r.restarting) { b.textContent = 'Restarting…'; await new Promise((ok) => setTimeout(ok, 9000)); } } catch (e) { $('err').textContent = e.message; }
         load();
       });
     }
@@ -120,9 +131,26 @@
     g.onclick = async () => { if (!s.running) { g.disabled = true; g.textContent = 'Starting…'; try { await post('start'); } catch (e) { $('err').textContent = e.message; return load(); } for (let i = 0; i < 60; i++) { try { const st = await (await fetch(API + 'status', {cache: 'no-store'})).json(); if (st.ready) break; } catch {} await new Promise((r) => setTimeout(r, 1000)); } } location.href = MAC + '/'; };
     timer = setTimeout(load, busy ? 1200 : 4000);
   }
+  // Another device (phone, tablet, a computer without the studio): open the studio at its Tailscale address. The address
+  // comes from the QR on the studio computer (#studio=, never sent to a server) or is typed, and is kept on this device.
+  const KEY = 'studio-address';
+  const fromHash = new URLSearchParams(location.hash.slice(1)).get('studio');
+  if (fromHash && /^https:\/\/[a-z0-9.-]+\.ts\.net(:\d+)?\/?$/i.test(fromHash)) { localStorage.setItem(KEY, fromHash.replace(/\/$/, '')); history.replaceState(null, '', location.pathname); }
+  const touch = /iPhone|iPad|Android/i.test(navigator.userAgent) || navigator.maxTouchPoints > 1;
+  function other() {
+    const a = localStorage.getItem(KEY);
+    $('s-open').hidden = !a; $('s-addr').hidden = !!a;
+    if (a) { $('openurl').textContent = a; $('openbtn').href = a + '/'; }
+  }
+  $('save').onclick = () => { let v = $('addr').value.trim(); if (!/^https?:\/\//.test(v)) v = 'https://' + v; if (!/\.ts\.net(:\d+)?\/?$/i.test(v)) { $('err').textContent = 'That does not look like a Tailscale address (…ts.net).'; return; } localStorage.setItem(KEY, v.replace(/\/$/, '')); location.href = v; };
+  $('forget').onclick = (e) => { e.preventDefault(); localStorage.removeItem(KEY); other(); };
+  if (touch || fromHash) {
+    // a phone cannot run the studio: no install steps, just the way in
+    other(); $('s-install').hidden = true; document.querySelector('h1').textContent = 'Your video studio'; document.querySelector('.lead').textContent = 'Open the studio running on your computer, from anywhere.';
+  } else if (localStorage.getItem(KEY)) other();
   $('add').onclick = () => act('workspace', {dir: $('dir').value});
   // The computer's own Finder picker: the studio opens it, since a web page cannot see folders on the computer.
   $('pick').onclick = async () => { $('err').textContent = ''; $('pick').disabled = true; $('pick').textContent = 'Look for the Finder window…'; try { const r = await post('pick'); if (r.dir) await act('workspace', {dir: r.dir}); } catch (e) { $('err').textContent = e.message; } $('pick').disabled = false; $('pick').textContent = 'Choose folder…'; };
-  load();
+  if (!touch) load();
 </script>
 </body></html>
