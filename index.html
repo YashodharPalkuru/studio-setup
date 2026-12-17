@@ -45,7 +45,15 @@
 
   <section id="s-open" hidden>
     <h2>Open your studio</h2>
-    <div class="card"><div class="row"><span class="dot ok"></span><div class="grow"><div class="on">Your studio</div><div class="sub" id="openurl"></div></div><a id="openbtn" href="#"><button class="main">Open studio</button></a></div></div>
+    <div class="card"><div class="row"><span class="dot live" id="reachdot"></span><div class="grow"><div class="on" id="reach">Checking that this device can reach it…</div><div class="sub" id="openurl"></div></div><a id="openbtn" href="#"><button class="main">Open studio</button></a></div></div>
+    <div id="joinbox" hidden style="margin-top:18px">
+      <h2>Connect this device to Tailscale</h2>
+      <div class="card">
+        <div class="row"><span class="dot"></span><div class="grow">1. Install the Tailscale app<div class="sub" id="store"></div></div><a id="storebtn" href="#" target="_blank"><button>Get the app</button></a></div>
+        <div class="row"><span class="dot"></span><div class="grow">2. Sign in with the same account as your computer<div class="sub" id="acct"></div></div></div>
+        <div class="row"><span class="dot"></span><div class="grow">3. Turn Tailscale on (Connected) and allow the VPN when it asks<div class="sub">Then come back here: this page checks again by itself.</div></div><button id="recheck">Check again</button></div>
+      </div>
+    </div>
     <p class="sub" style="margin-top:10px">Works anywhere while your computer is on and Tailscale is connected on this device. Add the studio to your Home Screen for an app icon. <a href="#" id="forget" style="color:inherit">Use another address</a></p>
   </section>
   <section id="s-addr" hidden>
@@ -133,17 +141,42 @@
   }
   // Another device (phone, tablet, a computer without the studio): open the studio at its Tailscale address. The address
   // comes from the QR on the studio computer (#studio=, never sent to a server) or is typed, and is kept on this device.
-  const KEY = 'studio-address';
+  const KEY = 'studio-address', ACCT = 'studio-account';
   const fromHash = new URLSearchParams(location.hash.slice(1)).get('studio');
-  if (fromHash && /^https:\/\/[a-z0-9.-]+\.ts\.net(:\d+)?\/?$/i.test(fromHash)) { localStorage.setItem(KEY, fromHash.replace(/\/$/, '')); history.replaceState(null, '', location.pathname); }
+  const H = new URLSearchParams(location.hash.slice(1));
+  if (fromHash && /^https:\/\/[a-z0-9.-]+\.ts\.net(:\d+)?\/?$/i.test(fromHash)) {
+    localStorage.setItem(KEY, fromHash.replace(/\/$/, ''));
+    // the account the computer is signed in with (from its QR; kept on this device only)
+    if (H.get('account')) localStorage.setItem(ACCT, JSON.stringify({account: H.get('account'), via: H.get('via') || ''}));
+    history.replaceState(null, '', location.pathname);
+  }
   const touch = /iPhone|iPad|Android/i.test(navigator.userAgent) || navigator.maxTouchPoints > 1;
   function other() {
     const a = localStorage.getItem(KEY);
     $('s-open').hidden = !a; $('s-addr').hidden = !!a;
-    if (a) { $('openurl').textContent = a; $('openbtn').href = a + '/'; }
+    if (a) { $('openurl').textContent = a; $('openbtn').href = a + '/'; reach(a); }
   }
+  // Can this device reach the studio? Only devices in your Tailscale network can (the name does not resolve elsewhere).
+  const ua = navigator.userAgent;
+  const store = /Android/i.test(ua) ? ['Google Play', 'https://play.google.com/store/apps/details?id=com.tailscale.ipn']
+    : /iPhone|iPad|Macintosh/i.test(ua) ? ['the App Store', 'https://apps.apple.com/app/tailscale/id1470499037']
+    : ['tailscale.com', 'https://tailscale.com/download'];
+  async function reach(a) {
+    $('reachdot').className = 'dot live'; $('reach').textContent = 'Checking that this device can reach it…';
+    const ok = await Promise.race([fetch(a + '/manifest.webmanifest', {mode: 'no-cors', cache: 'no-store'}).then(() => true, () => false), new Promise((r) => setTimeout(() => r(false), 6000))]);
+    $('reachdot').className = 'dot ' + (ok ? 'ok' : 'no');
+    $('reach').textContent = ok ? 'Ready: this device is connected' : 'This device cannot reach it yet';
+    $('joinbox').hidden = ok;
+    if (!ok) {
+      $('store').textContent = 'Free, from ' + store[0] + '.'; $('storebtn').href = store[1];
+      let acc = null; try { acc = JSON.parse(localStorage.getItem(ACCT) || 'null'); } catch {}
+      $('acct').innerHTML = acc ? 'Choose <b>' + esc(acc.via ? 'Sign in with ' + acc.via : 'the same sign-in') + '</b> and the account <b>' + esc(acc.account) + '</b>. A different account sees nothing.' : 'Use the same sign-in (Google, GitHub, Apple or Microsoft) and account as on your computer. A different account sees nothing.';
+      clearTimeout(window.rt); window.rt = setTimeout(() => reach(a), 8000);
+    }
+  }
+  $('recheck').onclick = () => { const a = localStorage.getItem(KEY); if (a) reach(a); };
   $('save').onclick = () => { let v = $('addr').value.trim(); if (!/^https?:\/\//.test(v)) v = 'https://' + v; if (!/\.ts\.net(:\d+)?\/?$/i.test(v)) { $('err').textContent = 'That does not look like a Tailscale address (…ts.net).'; return; } localStorage.setItem(KEY, v.replace(/\/$/, '')); location.href = v; };
-  $('forget').onclick = (e) => { e.preventDefault(); localStorage.removeItem(KEY); other(); };
+  $('forget').onclick = (e) => { e.preventDefault(); localStorage.removeItem(KEY); localStorage.removeItem(ACCT); other(); };
   if (touch || fromHash) {
     // a phone cannot run the studio: no install steps, just the way in
     other(); $('s-install').hidden = true; document.querySelector('h1').textContent = 'Your video studio'; document.querySelector('.lead').textContent = 'Open the studio running on your computer, from anywhere.';
