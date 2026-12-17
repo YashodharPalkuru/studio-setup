@@ -61,6 +61,8 @@
     <div class="row" style="border:0"><input id="addr" placeholder="https://your-computer.your-tailnet.ts.net"><button id="save">Open</button></div>
     <p class="sub">Find the address on your computer: this setup page there, step "Open it from anywhere". Scanning its QR code with this device fills it in. Setting up a computer? Open this page on that computer.</p>
   </section>
+  <section id="s-machine"><h2>Machine</h2><div class="card"><div class="row"><span class="dot ok"></span><div class="grow">This computer<div class="sub">The studio runs here, in a folder you pick.</div></div><span class="sub">selected</span></div>
+    <div class="row"><span class="dot"></span><div class="grow">A cloud machine<div class="sub">Your own server, reached over SSH. Coming later.</div></div><button disabled>Add</button></div></div></section>
   <section id="s-install">
     <h2>1 · Run this in Terminal</h2>
     <div class="cmd"><code id="cmd"></code><button id="copy">Copy</button></div>
@@ -69,12 +71,12 @@
     <p class="sub" id="blocked" hidden>Still waiting? If your browser asked to let this page reach devices on your local network, choose Allow. Safari may not allow it at all: then open <a id="local" href="#" style="color:inherit">the studio's own page</a> on this computer instead.</p>
   </section>
 
-  <section id="s-ws" hidden><h2>2 · Workspace</h2><div class="card" id="ws"></div>
+  <section id="s-ws" hidden><h2>2 · Studio workspace</h2><div class="card" id="ws"></div>
     <div class="row" style="border:0;flex-wrap:wrap"><button id="pick">Choose folder…</button><input id="dir" placeholder="or type one, for example ~/Video Studio"><button id="add">Add and open</button></div></section>
-  <section id="s-programs" hidden><h2>3 · Programs the studio needs</h2><div class="card" id="checks"></div></section>
+  <section id="s-programs" hidden><h2>3 · Programs</h2><div class="card" id="checks"></div><div class="row" style="border:0;flex-wrap:wrap" id="all"></div></section>
   <section id="s-ch" hidden><h2>4 · Channels in this workspace</h2><div class="card" id="ch"></div><div class="row" style="border:0" id="clone"></div></section>
-<section id="s-ts" hidden><h2>4 · Open it from anywhere (optional)</h2><div class="card" id="ts"></div></section>
-<section id="s-sys" hidden><h2>5 · This computer</h2><div class="card" id="sys"></div></section>
+<section id="s-ts" hidden><h2>4 · Other devices (optional)</h2><div class="card" id="ts"></div></section>
+<section id="s-sys" hidden><h2>This computer</h2><div class="card" id="sys"></div></section>
   <section id="jobbox" hidden><h2 id="jobh">Running</h2><pre id="log"></pre></section>
   <section id="s-go" hidden>
     <div class="row" style="border:0;gap:16px;flex-wrap:wrap"><button class="main" id="go">Start studio</button><span class="sub" id="gonote"></span></div>
@@ -107,6 +109,10 @@
     const cur = s.workspaces.find((w) => w.dir === s.current);
     const busy = s.job && s.job.status === 'running';
     $('checks').innerHTML = s.checks.map((k) => '<div class="row"><span class="dot ' + (k.ok ? 'ok' : k.required ? 'no' : '') + '"></span><div class="grow">' + esc(k.label) + (k.required ? '' : ' <span class="sub">(optional)</span>') + '<div class="sub">' + esc(k.ok ? k.detail : (k.fix || '')) + (k.ok || !k.command ? '' : ' <code>' + esc(k.command) + '</code>') + '</div></div>' + (k.install ? '<button data-inst="' + esc(k.id) + '"' + (busy ? ' disabled' : '') + '>Install</button>' : '') + '</div>').join('');
+    const have = s.checks.every((k) => k.ok || !k.required), busy = s.job && s.job.status === 'running';
+    $('all').innerHTML = !cur ? '<span class="sub">Pick a workspace folder first.</span>'
+      : '<button class="main" id="install"' + (busy ? ' disabled' : '') + '>' + (have ? 'Reinstall everything' : 'Install everything') + '</button><span class="sub grow">git, Python with the render engine, FFmpeg and Claude Code go into the workspace\'s <code>.studio</code> folder. No admin password, nothing on the rest of the computer.</span>';
+    if ($('install')) $('install').onclick = () => act('install-all');
     document.querySelectorAll('[data-inst]').forEach((b) => b.onclick = () => act('install', {id: b.dataset.inst}));
     $('ws').innerHTML = s.workspaces.length ? s.workspaces.map((w) => '<div class="row"><span class="dot ' + (w.dir === s.current ? 'ok' : '') + '"></span><div class="grow"><div class="' + (w.dir === s.current ? 'on' : '') + '">' + esc(w.name) + (w.exists ? '' : ' <span class="err">(folder missing)</span>') + '</div><div class="sub">' + esc(w.dir) + ' · ' + (w.channels.length ? w.channels.map((c) => esc(c.name)).join(', ') : 'no channels yet') + '</div></div>' + (w.dir === s.current ? '<span class="sub">selected</span>' : '<button data-ws="' + esc(w.dir) + '">Use this</button>') + ' <button data-rm="' + esc(w.dir) + '" title="Take it off the list">Remove</button>'+ '</div>').join('') : '<div class="row sub">No workspace yet. Add a folder below: an empty one is fine.</div>';
     document.querySelectorAll('[data-ws]').forEach((b) => b.onclick = () => act('workspace', {dir: b.dataset.ws}));
@@ -199,7 +205,7 @@
   $('forget').onclick = (e) => { e.preventDefault(); localStorage.removeItem(KEY); localStorage.removeItem(ACCT); other(); };
   if (touch || fromHash) {
     // a phone cannot run the studio: no install steps, just the way in
-    other(); $('s-install').hidden = true; document.querySelector('h1').textContent = 'Your video studio'; document.querySelector('.lead').textContent = 'Open the studio running on your computer, from anywhere.';
+    other(); $('s-install').hidden = true; $('s-machine').hidden = true; document.querySelector('h1').textContent = 'Your video studio'; document.querySelector('.lead').textContent = 'Open the studio running on your computer, from anywhere.';
   } else if (localStorage.getItem(KEY)) other();
   $('add').onclick = () => act('workspace', {dir: $('dir').value});
   // The computer's own Finder picker: the studio opens it, since a web page cannot see folders on the computer.
