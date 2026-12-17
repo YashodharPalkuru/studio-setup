@@ -74,6 +74,7 @@
     <div class="row" style="border:0;flex-wrap:wrap"><button id="pick">Choose folder…</button><input id="dir" placeholder="or type one, for example ~/Video Studio"><button id="add">Add and open</button></div></section>
   <section id="s-ch" hidden><h2>4 · Channels in this workspace</h2><div class="card" id="ch"></div><div class="row" style="border:0" id="clone"></div></section>
 <section id="s-ts" hidden><h2>5 · Open it from anywhere (optional)</h2><div class="card" id="ts"></div></section>
+<section id="s-sys" hidden><h2>6 · This computer</h2><div class="card" id="sys"></div></section>
   <section id="jobbox" hidden><h2 id="jobh">Running</h2><pre id="log"></pre></section>
   <section id="s-go" hidden>
     <div class="row" style="border:0;gap:16px;flex-wrap:wrap"><button class="main" id="go">Start studio</button><span class="sub" id="gonote"></span></div>
@@ -92,7 +93,7 @@
   $('copy').onclick = async () => { try { await navigator.clipboard.writeText(CMD); $('copy').textContent = 'Copied'; setTimeout(() => $('copy').textContent = 'Copy', 1600); } catch { getSelection().selectAllChildren($('cmd')); } };
   const post = async (what, body) => { const r = await fetch(API + what, {method: 'POST', headers: {'content-type': 'application/json'}, body: JSON.stringify(body || {})}); const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.error || r.status); return j; };
   const act = async (what, body) => { $('err').textContent = ''; try { await post(what, body); } catch (e) { $('err').textContent = e.message; } load(); };
-  let repos = null, tries = 0, timer;
+  let upd = null, repos = null, tries = 0, timer;
   const show = (on) => ['s-programs', 's-ws', 's-ch', 's-go', 's-ts'].forEach((id) => $(id).hidden = !on);
 
   async function load() {
@@ -107,7 +108,7 @@
     const busy = s.job && s.job.status === 'running';
     $('checks').innerHTML = s.checks.map((k) => '<div class="row"><span class="dot ' + (k.ok ? 'ok' : k.required ? 'no' : '') + '"></span><div class="grow">' + esc(k.label) + (k.required ? '' : ' <span class="sub">(optional)</span>') + '<div class="sub">' + esc(k.ok ? k.detail : (k.fix || '')) + (k.ok || !k.command ? '' : ' <code>' + esc(k.command) + '</code>') + '</div></div>' + (k.install ? '<button data-inst="' + esc(k.id) + '"' + (busy ? ' disabled' : '') + '>Install</button>' : '') + '</div>').join('');
     document.querySelectorAll('[data-inst]').forEach((b) => b.onclick = () => act('install', {id: b.dataset.inst}));
-    $('ws').innerHTML = s.workspaces.length ? s.workspaces.map((w) => '<div class="row"><span class="dot ' + (w.dir === s.current ? 'ok' : '') + '"></span><div class="grow"><div class="' + (w.dir === s.current ? 'on' : '') + '">' + esc(w.name) + (w.exists ? '' : ' <span class="err">(folder missing)</span>') + '</div><div class="sub">' + esc(w.dir) + ' · ' + (w.channels.length ? w.channels.map((c) => esc(c.name)).join(', ') : 'no channels yet') + '</div></div>' + (w.dir === s.current ? '<span class="sub">selected</span>' : '<button data-ws="' + esc(w.dir) + '">Use this</button>') + '</div>').join('') : '<div class="row sub">No workspace yet. Add a folder below: an empty one is fine.</div>';
+    $('ws').innerHTML = s.workspaces.length ? s.workspaces.map((w) => '<div class="row"><span class="dot ' + (w.dir === s.current ? 'ok' : '') + '"></span><div class="grow"><div class="' + (w.dir === s.current ? 'on' : '') + '">' + esc(w.name) + (w.exists ? '' : ' <span class="err">(folder missing)</span>') + '</div><div class="sub">' + esc(w.dir) + ' · ' + (w.channels.length ? w.channels.map((c) => esc(c.name)).join(', ') : 'no channels yet') + '</div></div>' + (w.dir === s.current ? '<span class="sub">selected</span>' : '<button data-ws="' + esc(w.dir) + '">Use this</button>') + ' <button data-rm="' + esc(w.dir) + '" title="Take it off the list">Remove</button>'+ '</div>').join('') : '<div class="row sub">No workspace yet. Add a folder below: an empty one is fine.</div>';
     document.querySelectorAll('[data-ws]').forEach((b) => b.onclick = () => act('workspace', {dir: b.dataset.ws}));
     $('ch').innerHTML = cur ? (cur.channels.length ? cur.channels.map((c) => '<div class="row"><span class="dot ok"></span><div class="grow">' + esc(c.name) + '<div class="sub">' + esc(c.id) + '</div></div></div>').join('') : '<div class="row sub">None yet. Get one from GitHub below, or start the studio and make a New channel.</div>') : '<div class="row sub">Pick a workspace first.</div>';
     $('clone').innerHTML = !cur ? '' : !s.gh ? '<span class="sub">To get channels from GitHub, sign in once in Terminal: <code>gh auth login</code></span>' : repos ? '<select id="repo">' + repos.map((r) => '<option value="' + esc(r.nameWithOwner) + '">' + esc(r.nameWithOwner) + ' (' + esc(r.visibility.toLowerCase()) + ')</option>').join('') + '</select><button id="doclone"' + (busy ? ' disabled' : '') + '>Get it into ' + esc(cur.name) + '</button>' : '<button id="list">Get a channel from GitHub…</button>';
@@ -131,6 +132,25 @@
         load();
       });
     }
+
+    $('s-sys').hidden = !s.platform && !s.awake;
+    { const rows = [];
+      const a = s.awake;
+      if (a && a.supported) rows.push('<div class="row"><span class="dot ' + (a.on ? 'ok' : '') + '"></span><div class="grow">Keep this computer awake while plugged in<div class="sub">' + (a.on ? 'On: phones reach the studio whenever this computer is on power. On battery it sleeps as usual' + (a.power === 'battery' ? ' (on battery now).' : '.') : 'Off: when it sleeps, the studio is unreachable from phones.') + '</div></div><button data-awake="' + (a.on ? '0' : '1') + '">' + (a.on ? 'Turn off' : 'Turn on') + '</button></div>');
+      const p = s.platform;
+      if (p && p.git) rows.push('<div class="row"><span class="dot ok"></span><div class="grow">Studio version ' + esc(p.version) + '<div class="sub">' + esc(p.subject) + ' · ' + esc(new Date(p.date).toLocaleDateString()) + (upd ? (upd.behind ? '<br><b>' + upd.behind + ' update' + (upd.behind > 1 ? 's' : '') + ':</b> ' + upd.items.map((i) => esc(i.replace(/^[0-9a-f]+ /, ''))).join(' · ') : '<br>Up to date.') : '') + '</div></div>' + (upd && upd.behind ? '<button data-upd="go"' + (busy ? ' disabled' : '') + '>Update now</button>' : '<button data-upd="check">Check for updates</button>') + '</div>');
+      $('sys').innerHTML = rows.join('');
+    }
+    document.querySelectorAll('[data-awake]').forEach((b) => b.onclick = () => act('awake', {on: b.dataset.awake === '1'}));
+    document.querySelectorAll('[data-upd]').forEach((b) => b.onclick = async () => {
+      b.disabled = true; $('err').textContent = '';
+      try {
+        if (b.dataset.upd === 'check') { b.textContent = 'Checking…'; upd = await post('check-update'); }
+        else { if (!confirm('Update the studio now? It restarts when the update is installed.')) { b.disabled = false; return; } await post('update'); upd = null; }
+      } catch (e) { $('err').textContent = e.message; }
+      load();
+    });
+    document.querySelectorAll('[data-rm]').forEach((b) => b.onclick = () => { if (confirm('Take ' + b.dataset.rm + ' off the list? Its files stay where they are.')) act('remove', {dir: b.dataset.rm}); });
     const needed = s.checks.filter((k) => k.required && !k.ok && k.id !== 'claude-login');
     const g = $('go');
     g.textContent = s.running ? 'Open studio' : 'Start studio';
