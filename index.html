@@ -40,7 +40,7 @@
   <div class="brand"><i></i>Video studio</div>
   <div>
     <h1>Set up the studio on this computer</h1>
-    <p class="lead" style="margin-top:12px">Run one command, then pick a workspace and start. The studio runs on your computer; this page only guides it.</p>
+    <p class="lead" style="margin-top:12px">Run one command: it asks for a workspace folder and puts everything inside it. The studio runs on your computer; this page only guides it.</p>
   </div>
 
   <section id="s-open" hidden>
@@ -64,17 +64,17 @@
   <section id="s-install">
     <h2>1 · Run this in Terminal</h2>
     <div class="cmd"><code id="cmd"></code><button id="copy">Copy</button></div>
-    <p class="sub" style="margin-top:10px">It installs Homebrew (it asks for your Mac password), Node.js, git and the GitHub CLI, signs you in to GitHub in the browser, gets the platform and starts the studio's background service. It takes a few minutes; Terminal shows each step.</p>
+    <p class="sub" style="margin-top:10px">It asks for a folder (your studio workspace), puts Node.js and the studio inside it, and starts the studio's background service. No admin password, nothing installed on the rest of the computer. Then the Install button below gets git, Python, FFmpeg and Claude Code, also inside the folder. It takes a few minutes; Terminal shows each step.</p>
     <div class="row" style="border:0"><span class="dot live" id="waitdot"></span><span id="wait" class="muted">Waiting for this computer…</span></div>
     <p class="sub" id="blocked" hidden>Still waiting? If your browser asked to let this page reach devices on your local network, choose Allow. Safari may not allow it at all: then open <a id="local" href="#" style="color:inherit">the studio's own page</a> on this computer instead.</p>
   </section>
 
-  <section id="s-programs" hidden><h2>2 · Programs the studio needs</h2><div class="card" id="checks"></div></section>
-  <section id="s-ws" hidden><h2>3 · Workspace</h2><div class="card" id="ws"></div>
+  <section id="s-ws" hidden><h2>2 · Workspace</h2><div class="card" id="ws"></div>
     <div class="row" style="border:0;flex-wrap:wrap"><button id="pick">Choose folder…</button><input id="dir" placeholder="or type one, for example ~/Video Studio"><button id="add">Add and open</button></div></section>
+  <section id="s-programs" hidden><h2>3 · Programs the studio needs</h2><div class="card" id="checks"></div></section>
   <section id="s-ch" hidden><h2>4 · Channels in this workspace</h2><div class="card" id="ch"></div><div class="row" style="border:0" id="clone"></div></section>
-<section id="s-ts" hidden><h2>5 · Open it from anywhere (optional)</h2><div class="card" id="ts"></div></section>
-<section id="s-sys" hidden><h2>6 · This computer</h2><div class="card" id="sys"></div></section>
+<section id="s-ts" hidden><h2>4 · Open it from anywhere (optional)</h2><div class="card" id="ts"></div></section>
+<section id="s-sys" hidden><h2>5 · This computer</h2><div class="card" id="sys"></div></section>
   <section id="jobbox" hidden><h2 id="jobh">Running</h2><pre id="log"></pre></section>
   <section id="s-go" hidden>
     <div class="row" style="border:0;gap:16px;flex-wrap:wrap"><button class="main" id="go">Start studio</button><span class="sub" id="gonote"></span></div>
@@ -86,7 +86,7 @@
   const P = new URLSearchParams(location.search).get('port') || '4330';
   const MAC = 'http://localhost:' + P;
   const API = MAC + '/__launcher/';
-  const CMD = 'curl -fsSL ' + new URL('install.sh', location.href).href + ' | bash' + (P !== '4330' ? '' : '');
+  const CMD = 'curl -fsSL ' + new URL('start.sh', location.href).href + ' | bash' + (P !== '4330' ? '' : '');
   const $ = (id) => document.getElementById(id);
   const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
   $('cmd').textContent = CMD; $('local').href = MAC;
@@ -94,7 +94,7 @@
   const post = async (what, body) => { const r = await fetch(API + what, {method: 'POST', headers: {'content-type': 'application/json'}, body: JSON.stringify(body || {})}); const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.error || r.status); return j; };
   const act = async (what, body) => { $('err').textContent = ''; try { await post(what, body); } catch (e) { $('err').textContent = e.message; } load(); };
   let upd = null, repos = null, tries = 0, timer;
-  const show = (on) => ['s-programs', 's-ws', 's-ch', 's-go', 's-ts'].forEach((id) => $(id).hidden = !on);
+  const show = (on) => ['s-programs', 's-ws', 's-go', 's-ts'].forEach((id) => $(id).hidden = !on);
 
   async function load() {
     clearTimeout(timer);
