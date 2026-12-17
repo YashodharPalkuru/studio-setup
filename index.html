@@ -109,7 +109,7 @@
     const cur = s.workspaces.find((w) => w.dir === s.current);
     const busy = s.job && s.job.status === 'running';
     $('checks').innerHTML = s.checks.map((k) => '<div class="row"><span class="dot ' + (k.ok ? 'ok' : k.required ? 'no' : '') + '"></span><div class="grow">' + esc(k.label) + (k.required ? '' : ' <span class="sub">(optional)</span>') + '<div class="sub">' + esc(k.ok ? k.detail : (k.fix || '')) + (k.ok || !k.command ? '' : ' <code>' + esc(k.command) + '</code>') + '</div></div>' + (k.install ? '<button data-inst="' + esc(k.id) + '"' + (busy ? ' disabled' : '') + '>Install</button>' : '') + '</div>').join('');
-    const have = s.checks.every((k) => k.ok || !k.required), busy = s.job && s.job.status === 'running';
+    const have = s.checks.every((k) => k.ok || !k.required);
     $('all').innerHTML = !cur ? '<span class="sub">Pick a workspace folder first.</span>'
       : '<button class="main" id="install"' + (busy ? ' disabled' : '') + '>' + (have ? 'Reinstall everything' : 'Install everything') + '</button><span class="sub grow">git, Python with the render engine, FFmpeg and Claude Code go into the workspace\'s <code>.studio</code> folder. No admin password, nothing on the rest of the computer.</span>';
     if ($('install')) $('install').onclick = () => act('install-all');
