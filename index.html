@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Video studio setup</title>
+<meta name="description" content="Set up the video studio on this computer: one command, then pick a workspace and start.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&family=Space+Grotesk:wght@600&family=Space+Mono&display=swap" rel="stylesheet">
+<style>
+  :root { color-scheme: light dark; --ink: #111; --bg: #f2f2f2; --sf: #fff; --mute: #666; --acc: #d4553f; --ok: #2f8f5b; --line: #ddd; }
+  @media (prefers-color-scheme: dark) { :root { --ink: #f2f2f2; --bg: #000; --sf: #111; --mute: #999; --line: #2a2a2a; } }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.55 Inter, -apple-system, system-ui, sans-serif; }
+  main { max-width: 760px; margin: 0 auto; padding: 56px 20px 96px; display: flex; flex-direction: column; gap: 30px; }
+  .brand { display: flex; align-items: center; gap: 10px; font: 12px 'Space Mono', ui-monospace, monospace; text-transform: uppercase; letter-spacing: .1em; color: var(--mute); }
+  .brand i { width: 9px; height: 9px; border-radius: 50%; background: var(--acc); }
+  h1 { margin: 0; font: 600 clamp(30px, 6vw, 44px)/1.1 'Space Grotesk', Inter, system-ui, sans-serif; letter-spacing: -.01em; }
+  h2 { margin: 0 0 10px; font: 12px/1 'Space Mono', ui-monospace, monospace; text-transform: uppercase; letter-spacing: .08em; color: var(--mute); font-weight: 400; display: flex; gap: 10px; align-items: center; }
+  .lead { margin: 0; color: var(--mute); font-size: 17px; max-width: 560px; }
+  .card { background: var(--sf); border: 1px solid var(--line); border-radius: 16px; padding: 6px 16px; }
+  .row { display: flex; align-items: center; gap: 12px; padding: 12px 0; border-top: 1px solid var(--line); }
+  .row:first-child { border-top: 0; }
+  .grow { flex: 1; min-width: 0; }
+  .sub { color: var(--mute); font-size: 13px; overflow-wrap: anywhere; }
+  .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--mute); flex: none; }
+  .dot.ok { background: var(--ok); } .dot.no { background: var(--acc); } .dot.live { background: var(--acc); animation: p 1.2s ease-in-out infinite; }
+  @keyframes p { 50% { opacity: .3; } }
+  button { font: 600 14px/1 Inter, system-ui, sans-serif; padding: 10px 16px; border-radius: 999px; border: 1px solid var(--line); cursor: pointer; background: transparent; color: var(--ink); white-space: nowrap; }
+  button.main { background: var(--ink); color: var(--bg); border: 0; padding: 15px 24px; font-size: 16px; }
+  button:disabled { opacity: .45; cursor: default; }
+  input, select { flex: 1; min-width: 0; font: 15px Inter, system-ui, sans-serif; padding: 10px 14px; border-radius: 999px; border: 1px solid var(--line); background: transparent; color: var(--ink); }
+  code, pre { font: 13px/1.5 'Space Mono', ui-monospace, monospace; }
+  .cmd { display: flex; align-items: center; gap: 12px; background: var(--sf); border: 1px solid var(--line); border-radius: 16px; padding: 14px 14px 14px 18px; }
+  .cmd code { flex: 1; overflow-x: auto; white-space: nowrap; }
+  pre { background: var(--sf); border: 1px solid var(--line); border-radius: 12px; padding: 12px; max-height: 260px; overflow: auto; white-space: pre-wrap; margin: 0; }
+  .err { color: var(--acc); min-height: 1em; margin: 0; }
+  .on { font-weight: 600; }
+  .muted { color: var(--mute); }
+  [hidden] { display: none !important; }
+</style></head>
+<body><main>
+  <div class="brand"><i></i>Video studio</div>
+  <div>
+    <h1>Set up the studio on this computer</h1>
+    <p class="lead" style="margin-top:12px">Run one command, then pick a workspace and start. The studio runs on your computer; this page only guides it.</p>
+  </div>
+
+  <section id="s-install">
+    <h2>1 · Run this in Terminal</h2>
+    <div class="cmd"><code id="cmd"></code><button id="copy">Copy</button></div>
+    <p class="sub" style="margin-top:10px">It installs Homebrew (it asks for your Mac password), Node.js, git and the GitHub CLI, signs you in to GitHub in the browser, gets the platform and starts the studio's background service. It takes a few minutes; Terminal shows each step.</p>
+    <div class="row" style="border:0"><span class="dot live" id="waitdot"></span><span id="wait" class="muted">Waiting for this computer…</span></div>
+    <p class="sub" id="blocked" hidden>Still waiting? If your browser asked to let this page reach devices on your local network, choose Allow. Safari may not allow it at all: then open <a id="local" href="#" style="color:inherit">the studio's own page</a> on this computer instead.</p>
+  </section>
+
+  <section id="s-programs" hidden><h2>2 · Programs the studio needs</h2><div class="card" id="checks"></div></section>
+  <section id="s-ws" hidden><h2>3 · Workspace</h2><div class="card" id="ws"></div>
+    <div class="row" style="border:0"><input id="dir" placeholder="A folder, for example ~/Video Studio (made if it is not there)"><button id="add">Add and open</button></div></section>
+  <section id="s-ch" hidden><h2>4 · Channels in this workspace</h2><div class="card" id="ch"></div><div class="row" style="border:0" id="clone"></div></section>
+  <section id="jobbox" hidden><h2 id="jobh">Running</h2><pre id="log"></pre></section>
+  <section id="s-go" hidden>
+    <div class="row" style="border:0;gap:16px;flex-wrap:wrap"><button class="main" id="go">Start studio</button><span class="sub" id="gonote"></span></div>
+    <p class="sub">In the studio's Setup: sign in to Claude, add your ElevenLabs key, connect YouTube.</p>
+  </section>
+  <p class="err" id="err"></p>
+</main>
+<script>
+  const P = new URLSearchParams(location.search).get('port') || '4330';
+  const MAC = 'http://localhost:' + P;
+  const API = MAC + '/__launcher/';
+  const CMD = 'curl -fsSL ' + new URL('install.sh', location.href).href + ' | bash' + (P !== '4330' ? '' : '');
+  const $ = (id) => document.getElementById(id);
+  const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
+  $('cmd').textContent = CMD; $('local').href = MAC;
+  $('copy').onclick = async () => { try { await navigator.clipboard.writeText(CMD); $('copy').textContent = 'Copied'; setTimeout(() => $('copy').textContent = 'Copy', 1600); } catch { getSelection().selectAllChildren($('cmd')); } };
+  const post = async (what, body) => { const r = await fetch(API + what, {method: 'POST', headers: {'content-type': 'application/json'}, body: JSON.stringify(body || {})}); const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.error || r.status); return j; };
+  const act = async (what, body) => { $('err').textContent = ''; try { await post(what, body); } catch (e) { $('err').textContent = e.message; } load(); };
+  let repos = null, tries = 0, timer;
+  const show = (on) => ['s-programs', 's-ws', 's-ch', 's-go'].forEach((id) => $(id).hidden = !on);
+
+  async function load() {
+    clearTimeout(timer);
+    let s;
+    try { s = await (await fetch(API + 'state', {cache: 'no-store'})).json(); }
+    catch { tries++; show(false); $('blocked').hidden = tries < 8; $('wait').textContent = 'Waiting for this computer…'; $('waitdot').className = 'dot live'; timer = setTimeout(load, 2500); return; }
+    if (s.error) { $('wait').textContent = s.error; timer = setTimeout(load, 4000); return; }
+    tries = 0; $('blocked').hidden = true; show(true);
+    $('waitdot').className = 'dot ok'; $('wait').textContent = 'This computer is ready: the studio service is running.';
+    const cur = s.workspaces.find((w) => w.dir === s.current);
+    const busy = s.job && s.job.status === 'running';
+    $('checks').innerHTML = s.checks.map((k) => '<div class="row"><span class="dot ' + (k.ok ? 'ok' : k.required ? 'no' : '') + '"></span><div class="grow">' + esc(k.label) + (k.required ? '' : ' <span class="sub">(optional)</span>') + '<div class="sub">' + esc(k.ok ? k.detail : (k.fix || '')) + (k.ok || !k.command ? '' : ' <code>' + esc(k.command) + '</code>') + '</div></div>' + (k.install ? '<button data-inst="' + esc(k.id) + '"' + (busy ? ' disabled' : '') + '>Install</button>' : '') + '</div>').join('');
+    document.querySelectorAll('[data-inst]').forEach((b) => b.onclick = () => act('install', {id: b.dataset.inst}));
+    $('ws').innerHTML = s.workspaces.length ? s.workspaces.map((w) => '<div class="row"><span class="dot ' + (w.dir === s.current ? 'ok' : '') + '"></span><div class="grow"><div class="' + (w.dir === s.current ? 'on' : '') + '">' + esc(w.name) + (w.exists ? '' : ' <span class="err">(folder missing)</span>') + '</div><div class="sub">' + esc(w.dir) + ' · ' + (w.channels.length ? w.channels.map((c) => esc(c.name)).join(', ') : 'no channels yet') + '</div></div>' + (w.dir === s.current ? '<span class="sub">selected</span>' : '<button data-ws="' + esc(w.dir) + '">Use this</button>') + '</div>').join('') : '<div class="row sub">No workspace yet. Add a folder below: an empty one is fine.</div>';
+    document.querySelectorAll('[data-ws]').forEach((b) => b.onclick = () => act('workspace', {dir: b.dataset.ws}));
+    $('ch').innerHTML = cur ? (cur.channels.length ? cur.channels.map((c) => '<div class="row"><span class="dot ok"></span><div class="grow">' + esc(c.name) + '<div class="sub">' + esc(c.id) + '</div></div></div>').join('') : '<div class="row sub">None yet. Get one from GitHub below, or start the studio and make a New channel.</div>') : '<div class="row sub">Pick a workspace first.</div>';
+    $('clone').innerHTML = !cur ? '' : !s.gh ? '<span class="sub">To get channels from GitHub, sign in once in Terminal: <code>gh auth login</code></span>' : repos ? '<select id="repo">' + repos.map((r) => '<option value="' + esc(r.nameWithOwner) + '">' + esc(r.nameWithOwner) + ' (' + esc(r.visibility.toLowerCase()) + ')</option>').join('') + '</select><button id="doclone"' + (busy ? ' disabled' : '') + '>Get it into ' + esc(cur.name) + '</button>' : '<button id="list">Get a channel from GitHub…</button>';
+    if ($('list')) $('list').onclick = async () => { try { repos = (await (await fetch(API + 'repos')).json()).repos || []; } catch (e) { $('err').textContent = e.message; } load(); };
+    if ($('doclone')) $('doclone').onclick = () => act('clone', {repo: $('repo').value});
+    $('jobbox').hidden = !s.job;
+    if (s.job) { $('jobh').textContent = s.job.label + (s.job.status === 'running' ? ' · running' : ' · ' + s.job.status); const l = $('log'); const end = l.scrollTop + l.clientHeight >= l.scrollHeight - 8; l.textContent = s.job.log.join('\n'); if (end) l.scrollTop = l.scrollHeight; }
+    const needed = s.checks.filter((k) => k.required && !k.ok && k.id !== 'claude-login');
+    const g = $('go');
+    g.textContent = s.running ? 'Open studio' : 'Start studio';
+    g.disabled = !cur || needed.length > 0 || busy;
+    $('gonote').textContent = !cur ? 'Pick a workspace first.' : needed.length ? 'Install ' + needed.map((k) => k.label).join(', ') + ' first.' : busy ? 'Wait for ' + s.job.label + '.' : s.running ? 'Running on ' + cur.name + '.' : '';
+    g.onclick = async () => { if (!s.running) { g.disabled = true; g.textContent = 'Starting…'; try { await post('start'); } catch (e) { $('err').textContent = e.message; return load(); } for (let i = 0; i < 60; i++) { try { const st = await (await fetch(API + 'status', {cache: 'no-store'})).json(); if (st.ready) break; } catch {} await new Promise((r) => setTimeout(r, 1000)); } } location.href = MAC + '/'; };
+    timer = setTimeout(load, busy ? 1200 : 4000);
+  }
+  $('add').onclick = () => act('workspace', {dir: $('dir').value});
+  load();
+</script>
+</body></html>
