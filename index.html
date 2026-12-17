@@ -53,7 +53,7 @@
 
   <section id="s-programs" hidden><h2>2 · Programs the studio needs</h2><div class="card" id="checks"></div></section>
   <section id="s-ws" hidden><h2>3 · Workspace</h2><div class="card" id="ws"></div>
-    <div class="row" style="border:0"><input id="dir" placeholder="A folder, for example ~/Video Studio (made if it is not there)"><button id="add">Add and open</button></div></section>
+    <div class="row" style="border:0;flex-wrap:wrap"><button id="pick">Choose folder…</button><input id="dir" placeholder="or type one, for example ~/Video Studio"><button id="add">Add and open</button></div></section>
   <section id="s-ch" hidden><h2>4 · Channels in this workspace</h2><div class="card" id="ch"></div><div class="row" style="border:0" id="clone"></div></section>
   <section id="jobbox" hidden><h2 id="jobh">Running</h2><pre id="log"></pre></section>
   <section id="s-go" hidden>
@@ -105,6 +105,8 @@
     timer = setTimeout(load, busy ? 1200 : 4000);
   }
   $('add').onclick = () => act('workspace', {dir: $('dir').value});
+  // The computer's own Finder picker: the studio opens it, since a web page cannot see folders on the computer.
+  $('pick').onclick = async () => { $('err').textContent = ''; $('pick').disabled = true; $('pick').textContent = 'Look for the Finder window…'; try { const r = await post('pick'); if (r.dir) await act('workspace', {dir: r.dir}); } catch (e) { $('err').textContent = e.message; } $('pick').disabled = false; $('pick').textContent = 'Choose folder…'; };
   load();
 </script>
 </body></html>
